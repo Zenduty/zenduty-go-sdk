@@ -2,6 +2,7 @@ package client
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -270,5 +271,57 @@ func TestGetPermissionCatalogue(t *testing.T) {
 	}
 	if len(catalogue.AccountRole) != 2 || len(catalogue.Team) != 1 || catalogue.Team[0] != "incident_read" {
 		t.Errorf("catalogue = %+v", catalogue)
+	}
+}
+
+// The detail GET is forbidden for postmortem fields, so Get goes through the
+// list and reports a missing id as a 404.
+func TestPostmortemFieldGetUsesList(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/postmortem/account_level_field/" {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		w.Write([]byte(`[{"unique_id":"a","field_name":"A","field_type":0},{"unique_id":"b","field_name":"B","field_type":2}]`))
+	}))
+	defer server.Close()
+	c, _ := NewClient(&Config{BaseURL: server.URL, Token: "t"})
+	got, err := c.Postmortem.GetPostmortemField("b")
+	if err != nil || got.FieldName != "B" || got.FieldType != PostmortemFieldInteger {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+	if _, err = c.Postmortem.GetPostmortemField("zzz"); !IsNotFound(err) {
+		t.Fatalf("missing id must be a 404 error, got %v", err)
+	}
+}
+
+// An update names its own id in the body, or the API refuses it as a
+// duplicate of itself; a requirement is deleted by the id of its field.
+func TestAccountConfigurationRequestShapes(t *testing.T) {
+	var calls []string
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		calls = append(calls, r.Method+" "+r.URL.Path+" "+string(body))
+		w.Write([]byte(`{"unique_id":"row"}`))
+	}))
+	defer server.Close()
+	c, _ := NewClient(&Config{BaseURL: server.URL, Token: "t"})
+
+	if _, err := c.RestrictedEmailDomain.UpdateRestrictedEmailDomain("abc", &RestrictedEmailDomain{Domain: "example.com"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Postmortem.CreateTeamRequiredPostmortemField("team", "field"); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Postmortem.DeleteTeamRequiredPostmortemField("team", "field"); err != nil {
+		t.Fatal(err)
+	}
+	want := []string{
+		`PATCH /api/account/restricted_email_domains/abc/ {"unique_id":"abc","domain":"example.com","is_enabled":false,"stakeholder_comms_restricted":false,"outgoing_comms_restricted":false,"user_profile_restricted":false,"user_invite_restricted":false}`,
+		`POST /api/account/teams/team/team_required_field/ {"custom_pm_template":"field"}`,
+		`DELETE /api/account/teams/team/team_required_field/field/ `,
+	}
+	if strings.Join(calls, "\n") != strings.Join(want, "\n") {
+		t.Errorf("calls:\n%s\nwant:\n%s", strings.Join(calls, "\n"), strings.Join(want, "\n"))
 	}
 }

@@ -15,16 +15,21 @@ type ServiceMaintenance struct {
 // MaintenanceWindow is a team maintenance window. The API keeps a stored
 // recurrence when its keys are absent, so RepeatInterval is always sent and
 // an empty RepeatUntil is sent as null (see MarshalJSON).
+//
+// MaintenanceTemplate is the unique_id of the maintenance template attached
+// to the window. Nil is left out of the request and keeps the stored template,
+// a pointer to "" detaches it.
 type MaintenanceWindow struct {
-	UniqueID       string               `json:"unique_id,omitempty"`
-	Name           string               `json:"name"`
-	RepeatInterval int                  `json:"repeat_interval"`
-	RepeatUntil    string               `json:"repeat_until,omitempty"`
-	StartTime      string               `json:"start_time"`
-	EndTime        string               `json:"end_time"`
-	TimeZone       string               `json:"time_zone"`
-	Services       []ServiceMaintenance `json:"services"`
-	CreationDate   string               `json:"creation_date"`
+	UniqueID            string               `json:"unique_id,omitempty"`
+	Name                string               `json:"name"`
+	RepeatInterval      int                  `json:"repeat_interval"`
+	RepeatUntil         string               `json:"repeat_until,omitempty"`
+	StartTime           string               `json:"start_time"`
+	EndTime             string               `json:"end_time"`
+	TimeZone            string               `json:"time_zone"`
+	Services            []ServiceMaintenance `json:"services"`
+	CreationDate        string               `json:"creation_date"`
+	MaintenanceTemplate *string              `json:"maintenance_template,omitempty"`
 }
 
 // MarshalJSON sends an empty RepeatUntil as null, which clears it.

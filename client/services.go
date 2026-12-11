@@ -7,6 +7,29 @@ import (
 
 type Service service
 
+// ServiceAckTimeoutRule replaces the service's acknowledgement timeout for
+// incidents of one urgency or one team priority. Mode is "urgency" or
+// "priority" and all rules of a service share it; the field of the other mode
+// is nil. Timeout is in seconds, or -1 to never re-trigger.
+type ServiceAckTimeoutRule struct {
+	Mode         string  `json:"mode"`
+	TeamPriority *string `json:"team_priority"`
+	Urgency      *int    `json:"urgency"`
+	Timeout      int     `json:"timeout"`
+}
+
+// ServiceMove is the request to move a service to another team of the account.
+// EscalationPolicy is required and, like the optional SLA, TeamPriority and
+// TaskTemplate, must belong to the target team; an optional one left empty is
+// cleared on the service.
+type ServiceMove struct {
+	TargetTeam       string `json:"target_team"`
+	EscalationPolicy string `json:"escalation_policy"`
+	SLA              string `json:"sla,omitempty"`
+	TeamPriority     string `json:"team_priority,omitempty"`
+	TaskTemplate     string `json:"task_template,omitempty"`
+}
+
 type Services struct {
 	Name         string `json:"name"`
 	CreationDate string `json:"creation_date"`
@@ -29,6 +52,9 @@ type Services struct {
 	CollationTime                 int    `json:"collation_time"`
 	Collation                     int    `json:"collation"`
 	UnderMaintenance              bool   `json:"under_maintenance,omitempty"`
+	// Nil leaves the stored rules untouched; an empty list clears them and
+	// any other list replaces them.
+	AcknowledgementTimeoutRules *[]ServiceAckTimeoutRule `json:"acknowledgement_timeout_rules,omitempty"`
 }
 
 func (c *Service) CreateService(team string, service *Services) (*Services, error) {
@@ -98,4 +124,16 @@ func (c *Service) DeleteService(team string, id string) error {
 		return err
 	}
 	return nil
+}
+
+// MoveService moves a service from team to another team of the account. The
+// service keeps its unique_id and its integrations keep their keys. What it
+// used from the old team is replaced by the values in move or removed:
+// acknowledgement timeout rules by priority, alert rule actions that point at
+// the old team, and the service's place in the old team's maintenance windows
+// and workflows.
+func (c *Service) MoveService(team, id string, move *ServiceMove) error {
+	path := fmt.Sprintf("/api/account/teams/%s/services/%s/move/", team, id)
+	_, err := c.client.newRequestDo("POST", path, move)
+	return err
 }

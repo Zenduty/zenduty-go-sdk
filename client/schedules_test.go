@@ -2,6 +2,7 @@ package client
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -59,5 +60,29 @@ func TestOverridesOmitEmptyEndTime(t *testing.T) {
 	}
 	if got["unique_id"] != "abc" {
 		t.Errorf("override = %v", got)
+	}
+	// a nil layer keeps the stored one, so the key must be absent
+	if _, ok := got["schedule_layer"]; ok {
+		t.Errorf("schedule_layer = %v, want it omitted", got["schedule_layer"])
+	}
+
+	// an empty layer clears the stored one, so it must be sent
+	none := ""
+	body, _ = json.Marshal(Overrides{User: "u", ScheduleLayer: &none})
+	if !strings.Contains(string(body), `"schedule_layer":""`) {
+		t.Errorf("an empty schedule_layer must be sent, got %s", body)
+	}
+}
+
+// A nil ShiftTimeInDST must not switch the setting off.
+func TestCreateScheduleOmitsUnsetDST(t *testing.T) {
+	body, _ := json.Marshal(CreateSchedule{Name: "s"})
+	if strings.Contains(string(body), "shift_time_in_dst") {
+		t.Errorf("nil shift_time_in_dst must be omitted, got %s", body)
+	}
+	off := false
+	body, _ = json.Marshal(CreateSchedule{Name: "s", ShiftTimeInDST: &off})
+	if !strings.Contains(string(body), `"shift_time_in_dst":false`) {
+		t.Errorf("shift_time_in_dst=false must be sent, got %s", body)
 	}
 }
