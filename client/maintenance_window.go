@@ -12,16 +12,32 @@ type ServiceMaintenance struct {
 	Service  string `json:"service"`
 }
 
+// MaintenanceWindow is a team maintenance window. The API keeps a stored
+// recurrence when its keys are absent, so RepeatInterval is always sent and
+// an empty RepeatUntil is sent as null (see MarshalJSON).
 type MaintenanceWindow struct {
 	UniqueID       string               `json:"unique_id,omitempty"`
 	Name           string               `json:"name"`
-	RepeatInterval int                  `json:"repeat_interval,omitempty"`
+	RepeatInterval int                  `json:"repeat_interval"`
 	RepeatUntil    string               `json:"repeat_until,omitempty"`
 	StartTime      string               `json:"start_time"`
 	EndTime        string               `json:"end_time"`
 	TimeZone       string               `json:"time_zone"`
 	Services       []ServiceMaintenance `json:"services"`
 	CreationDate   string               `json:"creation_date"`
+}
+
+// MarshalJSON sends an empty RepeatUntil as null, which clears it.
+func (w MaintenanceWindow) MarshalJSON() ([]byte, error) {
+	type alias MaintenanceWindow
+	out := struct {
+		alias
+		RepeatUntil *string `json:"repeat_until"`
+	}{alias: alias(w)}
+	if w.RepeatUntil != "" {
+		out.RepeatUntil = &w.RepeatUntil
+	}
+	return json.Marshal(out)
 }
 
 func (c *MaintenanceWindowService) CreateMaintenanceWindow(team string, maintenance *MaintenanceWindow) (*MaintenanceWindow, error) {

@@ -14,6 +14,9 @@ type AssignedToObj struct {
 	UserName  string `json:"username"`
 }
 
+// PostIncidentTaskObj is a post-incident task. AssignedTo has no omitempty:
+// the API reads an empty value as "unassigned", and leaving the key out of an
+// update keeps the current assignee.
 type PostIncidentTaskObj struct {
 	UniqueID      string        `json:"unique_id,omitempty"`
 	Title         string        `json:"title"`
@@ -22,7 +25,7 @@ type PostIncidentTaskObj struct {
 	Status        int           `json:"status"`
 	DueInTime     *string       `json:"due_in_time"`
 	CreationDate  string        `json:"creation_date,omitempty"`
-	AssignedTo    string        `json:"assigned_to,omitempty"`
+	AssignedTo    string        `json:"assigned_to"`
 	AssignedToObj AssignedToObj `json:"assigned_to_obj"`
 }
 

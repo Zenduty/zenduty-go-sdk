@@ -19,11 +19,14 @@ type Users struct {
 	UniqueID string `json:"unique_id,omitempty"`
 }
 
+// Overrides is one schedule override. On update the API matches overrides by
+// UniqueID and deletes every stored override missing from the payload. EndTime
+// is omitted when empty so a legacy override without an end can be sent back.
 type Overrides struct {
 	Name      string `json:"name"`
 	User      string `json:"user"`
 	StartTime string `json:"start_time"`
-	EndTime   string `json:"end_time"`
+	EndTime   string `json:"end_time,omitempty"`
 	UniqueID  string `json:"unique_id,omitempty"`
 }
 type Layers struct {
@@ -43,14 +46,33 @@ type CreateUserLayer struct {
 	User string `json:"user"`
 }
 
+// CreateLayers is the write shape of a layer. On update the API matches layers
+// by UniqueID: a layer sent without one is created, and every stored layer
+// whose UniqueID is missing from the payload is deactivated.
 type CreateLayers struct {
 	ShiftLength       int               `json:"shift_length"`
 	Name              string            `json:"name"`
 	RotationStartTime string            `json:"rotation_start_time"`
 	RotationEndTime   string            `json:"rotation_end_time,omitempty"`
-	RestrictionType   int               `json:"restriction_type,omitempty"`
+	RestrictionType   int               `json:"restriction_type"`
 	Users             []CreateUserLayer `json:"users"`
 	Restrictions      []Restrictions    `json:"restrictions"`
+	UniqueID          string            `json:"unique_id,omitempty"`
+}
+
+// MarshalJSON sends an empty RotationEndTime as null. A layer updated in place
+// keeps its stored end time when the key is absent, so omitting it could never
+// clear one.
+func (l CreateLayers) MarshalJSON() ([]byte, error) {
+	type alias CreateLayers
+	out := struct {
+		alias
+		RotationEndTime *string `json:"rotation_end_time"`
+	}{alias: alias(l)}
+	if l.RotationEndTime != "" {
+		out.RotationEndTime = &l.RotationEndTime
+	}
+	return json.Marshal(out)
 }
 
 type CreateSchedule struct {

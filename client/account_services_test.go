@@ -95,10 +95,8 @@ func TestClearableFieldsAreAlwaysSent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`"filter":""`, `"auth_secret_key":""`, `"api_key":""`} {
-		if !strings.Contains(string(body), want) {
-			t.Errorf("webhook body %s lacks %s", body, want)
-		}
+	if !strings.Contains(string(body), `"filter":""`) {
+		t.Errorf("webhook body %s lacks an empty filter", body)
 	}
 	body, _ = json.Marshal(ServiceMaintenanceWindow{Name: "w"})
 	if !strings.Contains(string(body), `"repeat_until":null`) || !strings.Contains(string(body), `"repeat_interval":0`) {
@@ -193,5 +191,84 @@ func TestStakeholderTemplateGetUsesList(t *testing.T) {
 	_, err = c.AccountStakeholderTemplate.GetAccountStakeholderTemplate("zzz")
 	if !IsNotFound(err) || err.Error() == "" {
 		t.Fatalf("missing id must be a 404 error, got %v", err)
+	}
+}
+
+// A nil secret keeps the stored value, so it must stay out of the request;
+// an empty one clears it, so it must be sent.
+func TestWebhookConfigurationMarshalsSecrets(t *testing.T) {
+	body, err := json.Marshal(WebhookConfiguration{URL: "https://example.com/hook", Event: []string{"incident_create"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(body), "auth_secret_key") || strings.Contains(string(body), "api_key") {
+		t.Errorf("nil secrets must be omitted, got %s", body)
+	}
+
+	empty := ""
+	body, err = json.Marshal(WebhookConfiguration{AuthSecretKey: &empty, APIKey: &empty})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(body), `"auth_secret_key":""`) || !strings.Contains(string(body), `"api_key":""`) {
+		t.Errorf("empty secrets must be sent, got %s", body)
+	}
+}
+
+// is_enabled=false is the only way to disable a router.
+func TestGlobalRouterMarshalsDisabled(t *testing.T) {
+	body, err := json.Marshal(GlobalRouterPayload{Name: "router"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(body), `"is_enabled":false`) {
+		t.Errorf("is_enabled=false must be sent, got %s", body)
+	}
+}
+
+// Zero values that mean "clear this" must reach the server.
+func TestResettableFieldsAreSent(t *testing.T) {
+	body, err := json.Marshal(SLAObj{Name: "sla"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(body), `"resolve_time":0`) {
+		t.Errorf("sla body %s lacks resolve_time 0", body)
+	}
+	body, err = json.Marshal(MaintenanceWindow{Name: "window"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(body), `"repeat_until":null`) || !strings.Contains(string(body), `"repeat_interval":0`) {
+		t.Errorf("maintenance window body %s must clear the recurrence", body)
+	}
+	body, _ = json.Marshal(MaintenanceWindow{Name: "window", RepeatInterval: 86400, RepeatUntil: "2030-01-01T00:00:00Z"})
+	if !strings.Contains(string(body), `"repeat_until":"2030-01-01T00:00:00Z"`) || !strings.Contains(string(body), `"repeat_interval":86400`) {
+		t.Errorf("maintenance window body %s lost the recurrence", body)
+	}
+	body, err = json.Marshal(PostIncidentTaskObj{Title: "task"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(body), `"assigned_to":""`) {
+		t.Errorf("task body %s lacks an empty assigned_to", body)
+	}
+}
+
+func TestGetPermissionCatalogue(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/permissions/" {
+			t.Errorf("unexpected path %s", r.URL.Path)
+		}
+		w.Write([]byte(`{"api_permissions":["incident_read","incident_write"],"api_teams_permissions":["incident_read"],"category_permissions":{}}`))
+	}))
+	defer server.Close()
+	c, _ := NewClient(&Config{BaseURL: server.URL, Token: "t"})
+	catalogue, err := c.AccountRole.GetPermissionCatalogue()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(catalogue.AccountRole) != 2 || len(catalogue.Team) != 1 || catalogue.Team[0] != "incident_read" {
+		t.Errorf("catalogue = %+v", catalogue)
 	}
 }

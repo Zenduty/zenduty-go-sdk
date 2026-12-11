@@ -19,6 +19,26 @@ type AddRoleToUser struct {
 	Username    string  `json:"user,omitempty"`
 }
 
+// PermissionCatalogue lists the permission keys the API accepts for account
+// roles and for team-level permissions. A key outside these lists is dropped
+// without an error when a role or a team's permissions are written.
+type PermissionCatalogue struct {
+	AccountRole []string `json:"api_permissions"`
+	Team        []string `json:"api_teams_permissions"`
+}
+
+func (c *AccountRoleService) GetPermissionCatalogue() (*PermissionCatalogue, error) {
+	body, err := c.client.newRequestDo("GET", "/api/permissions/", nil)
+	if err != nil {
+		return nil, err
+	}
+	var catalogue PermissionCatalogue
+	if err := json.Unmarshal(body.BodyBytes, &catalogue); err != nil {
+		return nil, err
+	}
+	return &catalogue, nil
+}
+
 func (c *AccountRoleService) CreateAccountRole(role *AccountRole) (*AccountRole, error) {
 	path := "/api/account/customroles/"
 	body, err := c.client.newRequestDo("POST", path, role)

@@ -26,12 +26,13 @@ type SLAObj struct {
 	UniqueID    string `json:"unique_id,omitempty"`
 	Name        string `json:"name"`
 	Description string `json:"description"`
-	// No omitempty: clearing conditions has to reach the server, which
-	// stores "{}" as the empty value.
+	// No omitempty from here on: clearing conditions has to reach the server,
+	// which stores "{}" as the empty value, and so does resetting
+	// resolve_time to 0.
 	Conditions      string           `json:"conditions"`
 	AcknowledgeTime int              `json:"acknowledge_time"`
 	IsActive        bool             `json:"is_active"`
-	ResolveTime     int              `json:"resolve_time,omitempty"`
+	ResolveTime     int              `json:"resolve_time"`
 	Escalations     []SLAEscalations `json:"escalations"`
 }
 
