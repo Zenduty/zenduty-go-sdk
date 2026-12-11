@@ -11,13 +11,15 @@ type WebhookConfigurationService service
 var WebhookConfigurationEvents = []string{"oncall_change", "incident_create", "incident_acknowledge", "incident_resolve"}
 
 // WebhookConfiguration is an account-level outgoing webhook. Reads return
-// masked secrets; an empty Filter or secret clears it on update.
+// masked secrets, so a caller cannot send back what is stored: a nil secret is
+// left out of the request and keeps the stored value, a pointer to "" clears
+// it. An empty Filter clears the filter.
 type WebhookConfiguration struct {
 	UniqueID      string   `json:"unique_id,omitempty"`
 	URL           string   `json:"url"`
 	Event         []string `json:"event"`
-	AuthSecretKey string   `json:"auth_secret_key"`
-	APIKey        string   `json:"api_key"`
+	AuthSecretKey *string  `json:"auth_secret_key,omitempty"`
+	APIKey        *string  `json:"api_key,omitempty"`
 	Filter        string   `json:"filter"`
 }
 

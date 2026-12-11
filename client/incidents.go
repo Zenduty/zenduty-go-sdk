@@ -9,13 +9,23 @@ import (
 
 type IncidentService service
 
+// Incident is the create payload. The optional fields are left out when
+// empty: the API then takes the escalation policy, SLA and priority of the
+// service. Tags are team tag unique_ids; CustomFields is a JSON object of
+// custom field keys to values.
 type Incident struct {
-	Service          string `json:"service"`
-	EscalationPolicy string `json:"escalation_policy"`
-	User             string `json:"user"`
-	Title            string `json:"title"`
-	Summary          string `json:"summary"`
-	Urgency          *int   `json:"urgency,omitempty"`
+	Service          string          `json:"service"`
+	EscalationPolicy string          `json:"escalation_policy"`
+	User             string          `json:"user"`
+	Title            string          `json:"title"`
+	Summary          string          `json:"summary"`
+	Urgency          *int            `json:"urgency,omitempty"`
+	AssignedTo       string          `json:"assigned_to,omitempty"`
+	TeamPriority     string          `json:"team_priority,omitempty"`
+	SLA              string          `json:"sla,omitempty"`
+	IncidentTypeID   string          `json:"incident_type_id,omitempty"`
+	CustomFields     json.RawMessage `json:"custom_fields,omitempty"`
+	Tags             []string        `json:"tags,omitempty"`
 }
 
 type serviceObject struct {
@@ -66,6 +76,8 @@ type Incidents struct {
 	SLA                    string                 `json:"sla"`
 	TeamPriority           string                 `json:"team_priority"`
 	TeamPriorityObject     string                 `json:"team_priority_object"`
+	IncidentTypeID         string                 `json:"incident_type_id"`
+	CustomFields           json.RawMessage        `json:"custom_fields"`
 }
 
 type IncidentPagination struct {
@@ -77,9 +89,17 @@ type IncidentPagination struct {
 
 // IncidentStatus is the PATCH payload for incident updates. Urgency is a
 // pointer because 0 (low) is a valid value that must survive serialization.
+// The other pointers are left out of the request when nil, so only the fields
+// that are set change.
 type IncidentStatus struct {
-	Status  int  `json:"status,omitempty"`
-	Urgency *int `json:"urgency,omitempty"`
+	Status           int     `json:"status,omitempty"`
+	Urgency          *int    `json:"urgency,omitempty"`
+	Title            *string `json:"title,omitempty"`
+	Summary          *string `json:"summary,omitempty"`
+	EscalationPolicy *string `json:"escalation_policy,omitempty"`
+	SLA              *string `json:"sla,omitempty"`
+	TeamPriority     *string `json:"team_priority,omitempty"`
+	AssignedTo       *string `json:"assigned_to,omitempty"`
 }
 type AddIncidentNote struct {
 	Note string `json:"note"`
@@ -100,6 +120,8 @@ type IncidentNotes struct {
 	Count    int            `json:"count"`
 }
 
+// IncidentTag is a team tag attached to an incident. UniqueID identifies the
+// attachment (used to remove it), TeamTag the team tag itself.
 type IncidentTag struct {
 	UniqueID     string `json:"unique_id"`
 	Name         string `json:"name"`
@@ -107,6 +129,7 @@ type IncidentTag struct {
 	CreationDate string `json:"creation_date"`
 	TagID        string `json:"tagID"`
 	Color        string `json:"color"`
+	TeamTag      string `json:"team_tag"`
 }
 
 type AddIncidentTag struct {
@@ -358,4 +381,13 @@ func (c *IncidentService) GetIncientAlerts(incidentNumber string) (*IncidentAler
 		return nil, err
 	}
 	return &r, nil
+}
+
+// UpdateIncidentCustomFields sets custom field values on an incident. values
+// is a JSON object of custom field keys to values; the API merges it into the
+// stored values, so keys that are not sent keep what they have.
+func (c *IncidentService) UpdateIncidentCustomFields(incidentNumber string, values json.RawMessage) error {
+	path := fmt.Sprintf("/api/incidents/%s/custom_fields/", incidentNumber)
+	_, err := c.client.newRequestDo("PATCH", path, map[string]json.RawMessage{"custom_fields": values})
+	return err
 }

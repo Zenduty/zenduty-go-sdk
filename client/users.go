@@ -45,10 +45,22 @@ func (c *UserService) CreateUser(user *CreateUser) (*GetUser, error) {
 	return &s, nil
 }
 
+// UpdateUser changes a user's name and account role. The API takes the role
+// at the top level and the name nested under "user"; a flat body changes the
+// role and silently ignores the name. Email is not sent: the API discards it
+// here, since an email changes only through the user's own verification flow.
 func (c *UserService) UpdateUser(username string, user *UserObj) (*GetUser, error) {
+	type name struct {
+		FirstName string `json:"first_name,omitempty"`
+		LastName  string `json:"last_name,omitempty"`
+	}
+	payload := struct {
+		Role int  `json:"role,omitempty"`
+		User name `json:"user"`
+	}{Role: user.Role, User: name{FirstName: user.FirstName, LastName: user.LastName}}
 
 	path := fmt.Sprintf("/api/account/users/%s/", username)
-	body, err := c.client.newRequestDo("PATCH", path, user)
+	body, err := c.client.newRequestDo("PATCH", path, payload)
 	if err != nil {
 		return nil, err
 	}

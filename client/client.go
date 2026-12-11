@@ -65,6 +65,10 @@ type Client struct {
 	IncidentType               *IncidentTypeService
 	ForwardingRule             *ForwardingRuleService
 	Workflow                   *WorkflowService
+	NotificationRuleTemplate   *NotificationRuleTemplateService
+	RestrictedEmailDomain      *RestrictedEmailDomainService
+	TeamStakeholderTemplate    *TeamStakeholderTemplateService
+	Postmortem                 *PostmortemService
 }
 
 type Response struct {
@@ -126,6 +130,10 @@ func NewClient(config *Config) (*Client, error) {
 	c.IncidentType = &IncidentTypeService{c}
 	c.ForwardingRule = &ForwardingRuleService{c}
 	c.Workflow = &WorkflowService{c}
+	c.NotificationRuleTemplate = &NotificationRuleTemplateService{c}
+	c.RestrictedEmailDomain = &RestrictedEmailDomainService{c}
+	c.TeamStakeholderTemplate = &TeamStakeholderTemplateService{c}
+	c.Postmortem = &PostmortemService{c}
 	return c, nil
 
 }

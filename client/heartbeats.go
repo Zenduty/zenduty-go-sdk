@@ -104,3 +104,18 @@ func (c *HeartbeatService) DeleteHeartbeat(id string) error {
 	_, err := c.client.newRequestDo("DELETE", path, nil)
 	return err
 }
+
+// RotatePingKey replaces the heartbeat's ping key. The old ping URL and ping
+// email stop working at once; the returned heartbeat carries the new ones.
+func (c *HeartbeatService) RotatePingKey(id string) (*Heartbeat, error) {
+	path := fmt.Sprintf("%s%s/rotate_ping_key/", heartbeatsPath, id)
+	body, err := c.client.newRequestDo("POST", path, nil)
+	if err != nil {
+		return nil, err
+	}
+	var h Heartbeat
+	if err := json.Unmarshal(body.BodyBytes, &h); err != nil {
+		return nil, err
+	}
+	return &h, nil
+}

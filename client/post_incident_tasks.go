@@ -14,6 +14,9 @@ type AssignedToObj struct {
 	UserName  string `json:"username"`
 }
 
+// PostIncidentTaskObj is a post-incident task. AssignedTo has no omitempty:
+// the API reads an empty value as "unassigned", and leaving the key out of an
+// update keeps the current assignee.
 type PostIncidentTaskObj struct {
 	UniqueID      string        `json:"unique_id,omitempty"`
 	Title         string        `json:"title"`
@@ -22,7 +25,7 @@ type PostIncidentTaskObj struct {
 	Status        int           `json:"status"`
 	DueInTime     *string       `json:"due_in_time"`
 	CreationDate  string        `json:"creation_date,omitempty"`
-	AssignedTo    string        `json:"assigned_to,omitempty"`
+	AssignedTo    string        `json:"assigned_to"`
 	AssignedToObj AssignedToObj `json:"assigned_to_obj"`
 }
 
@@ -124,4 +127,69 @@ func (c *PostIncidentTaskService) UpdatePostIncidentTaskByID(team, id string, Po
 		return nil, err
 	}
 	return &s, nil
+}
+
+// What a post-incident task can be linked to.
+const (
+	PostIncidentTaskIncidents   = "incidents"
+	PostIncidentTaskPostmortems = "postmortems"
+)
+
+// PostIncidentTaskLink ties an incident or a postmortem to a post-incident
+// task. UniqueID identifies the link itself (used to remove it); Incident or
+// TeamPostmortem holds the unique_id of what is linked.
+type PostIncidentTaskLink struct {
+	UniqueID       string `json:"unique_id,omitempty"`
+	Incident       string `json:"incident,omitempty"`
+	TeamPostmortem string `json:"team_postmortem,omitempty"`
+}
+
+// Target returns the unique_id of the linked incident or postmortem.
+func (l PostIncidentTaskLink) Target() string {
+	if l.Incident != "" {
+		return l.Incident
+	}
+	return l.TeamPostmortem
+}
+
+func postIncidentTaskLinksPath(team, task, kind string) string {
+	return fmt.Sprintf("/api/account/teams/%s/post_incident_tasks/%s/%s/", team, task, kind)
+}
+
+// GetPostIncidentTaskLinks lists what a task is linked to. kind is
+// PostIncidentTaskIncidents or PostIncidentTaskPostmortems.
+func (c *PostIncidentTaskService) GetPostIncidentTaskLinks(team, task, kind string) ([]PostIncidentTaskLink, error) {
+	var all []PostIncidentTaskLink
+	err := c.client.getAll(postIncidentTaskLinksPath(team, task, kind), func(results []byte) error {
+		var page []PostIncidentTaskLink
+		if err := json.Unmarshal(results, &page); err != nil {
+			return err
+		}
+		all = append(all, page...)
+		return nil
+	})
+	return all, err
+}
+
+// CreatePostIncidentTaskLink links the incident or postmortem with unique_id
+// target to a task.
+func (c *PostIncidentTaskService) CreatePostIncidentTaskLink(team, task, kind, target string) (*PostIncidentTaskLink, error) {
+	link := PostIncidentTaskLink{Incident: target}
+	if kind == PostIncidentTaskPostmortems {
+		link = PostIncidentTaskLink{TeamPostmortem: target}
+	}
+	body, err := c.client.newRequestDo("POST", postIncidentTaskLinksPath(team, task, kind), link)
+	if err != nil {
+		return nil, err
+	}
+	var l PostIncidentTaskLink
+	if err := json.Unmarshal(body.BodyBytes, &l); err != nil {
+		return nil, err
+	}
+	return &l, nil
+}
+
+func (c *PostIncidentTaskService) DeletePostIncidentTaskLink(team, task, kind, linkID string) error {
+	_, err := c.client.newRequestDo("DELETE", postIncidentTaskLinksPath(team, task, kind)+linkID+"/", nil)
+	return err
 }

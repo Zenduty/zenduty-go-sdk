@@ -7,11 +7,13 @@ import (
 
 type GlobalRouterService service
 
+// GlobalRouterPayload is a global router. IsEnabled has no omitempty: false
+// has to reach the server to disable a router.
 type GlobalRouterPayload struct {
 	UniqueID       string `json:"unique_id,omitempty"`
 	Name           string `json:"name"`
 	Description    string `json:"description"`
-	IsEnabled      bool   `json:"is_enabled,omitempty"`
+	IsEnabled      bool   `json:"is_enabled"`
 	IntegrationKey string `json:"integration_key,omitempty"`
 }
 
